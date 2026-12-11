@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expense Tracker</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2230;--mute:#6b7488;--line:#e3e6ec;--accent:#2f6fed;--bad:#d64545;--ok:#2e9e6b;--warn:#e0b400}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b2029;--ink:#e8ebf2;--mute:#97a0b3;--line:#2b3240;--accent:#6b9bff;--bad:#ff7b7b;--ok:#52c796}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0}
+h2{font-size:15px;margin:0 0 12px}
+h3{font-size:13px;margin:16px 0 8px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}
+.stat .v{font-size:26px;font-weight:650}
+.mute{color:var(--mute);font-size:13px}
+button,input,select{font:inherit;color:inherit;min-height:36px}
+button{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.link{border:0;background:none;color:var(--accent);padding:2px 8px}
+button.danger{color:var(--bad)}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 9px;min-width:0;max-width:100%}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:4px}
+.legend{display:grid;gap:4px;font-size:13px;flex:1;min-width:150px}
+.legend div{display:flex;justify-content:space-between;gap:10px}
+.budgetrow{margin-bottom:12px}
+.budgetrow .top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;margin-bottom:4px}
+dialog{border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--card);color:var(--ink);width:min(480px,94vw);max-height:92vh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog form{display:grid;gap:12px}
+dialog img{max-width:100%;border-radius:8px}
+.empty{padding:24px;text-align:center;color:var(--mute)}
+.over{color:var(--bad)}
+.banner{background:#fff3cd;color:#5c4400;border:1px solid #e0b400;border-radius:8px;padding:10px 14px}
+.item{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line)}
+.item .name{flex:1}
+.item.arch .name{color:var(--mute);text-decoration:line-through}
+@media (max-width:600px){
+  main{padding:10px}
+  thead{display:none}
+  table,tbody,tr,td{display:block;width:100%}
+  tr{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin-bottom:10px}
+  td{border:0;display:flex;justify-content:space-between;gap:10px;padding:3px 0;text-align:right}
+  td::before{content:attr(data-label);color:var(--mute);font-size:12px;text-align:left}
+  td.num{text-align:right}
+  td[data-blank]{display:none}
+  td.empty{display:block}
+  td.empty::before{content:none}
+  button{min-height:40px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Expense Tracker</h1>
+  <div class="row">
+    <button id="btnSettings">Settings</button>
+    <button id="btnBudgets">Set budgets</button>
+    <button id="btnAdd" class="primary">+ Add expense</button>
+  </div>
+</header>
+
+<main>
+  <div id="storageWarn" class="banner" hidden></div>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px">
+      <h2 style="margin:0">Dashboard</h2>
+      <div class="row">
+        <button id="prevM" aria-label="Previous month">‹</button>
+        <input type="month" id="month">
+        <button id="nextM" aria-label="Next month">›</button>
+        <button id="btnMonthFilter">Filter list to this month</button>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card"><h2>Spending by category</h2><div class="row" id="chart"></div></section>
+    <section class="card"><h2>Budget vs actual</h2><div id="budgets"></div></section>
+  </div>
+
+  <section class="card">
+    <h2>Last 6 months</h2>
+    <div id="trend"></div>
+  </section>
+
+  <section class="card" id="listCard">
+    <h2>Expenses</h2>
+    <div class="row" style="margin-bottom:12px;align-items:end">
+      <label>From <input type="date" id="fFrom"></label>
+      <label>To <input type="date" id="fTo"></label>
+      <label>Category <select id="fCat"></select></label>
+      <button id="fClear">Clear filters</button>
+      <span style="flex:1"></span>
+      <span class="mute" id="fSummary"></span>
+      <button id="btnCsv">Export CSV</button>
+    </div>
+    <table>
+      <thead><tr><th>Date</th><th>Category</th><th>Vendor</th><th>Payment</th><th>Note</th><th class="num">Amount</th><th>Receipt</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+</main>
+<footer class="mute" style="text-align:center;padding:16px">Expense Tracker v1.0.0 · data stays in this browser</footer>
+
+<dialog id="dlgSetup">
+  <form id="frmSetup">
+    <h2>Welcome</h2>
+    <div class="mute">Choose the currency for all your expenses. Amounts are never converted, so pick the one you actually spend in.</div>
+    <label>Currency <select id="sCurrency"></select></label>
+    <div class="row" style="justify-content:flex-end"><button type="submit" class="primary">Start</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgExp">
+  <form id="frmExp">
+    <h2 id="expTitle">Add expense</h2>
+    <label>Amount <input type="number" id="eAmount" step="0.01" min="0.01" inputmode="decimal" required></label>
+    <label>Date <input type="date" id="eDate" required></label>
+    <label>Category <select id="eCat" required></select></label>
+    <label>Vendor (optional) <input type="text" id="eVendor" maxlength="100"></label>
+    <label>Payment method <select id="eMethod" required></select></label>
+    <label>Note (optional) <input type="text" id="eNote" maxlength="200"></label>
+    <label>Receipt image (optional) <input type="file" id="eFile" accept="image/*"></label>
+    <div id="eReceiptCur" class="mute"></div>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" id="eCancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgBud">
+  <form id="frmBud">
+    <h2>Monthly budgets</h2>
+    <div class="mute">One amount per category, applied to every month. Leave blank for no budget.</div>
+    <div id="budFields" style="display:grid;gap:10px"></div>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" id="bCancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgSet">
+  <div style="display:grid;gap:4px">
+    <h2>Settings</h2>
+    <h3>Categories</h3><div id="setCats"></div>
+    <form class="row" id="addCat" style="margin-top:8px"><input id="newCat" placeholder="New category" maxlength="40" style="flex:1"><button>Add</button></form>
+    <h3>Payment methods</h3><div id="setMethods"></div>
+    <form class="row" id="addMethod" style="margin-top:8px"><input id="newMethod" placeholder="New payment method" maxlength="40" style="flex:1"><button>Add</button></form>
+    <h3>Currency</h3>
+    <div class="row"><select id="setCurrency"></select><span class="mute">Changing it does not convert amounts.</span></div>
+    <h3>Backup</h3>
+    <div class="row"><button id="btnBackup">Download backup</button><button id="btnRestore">Restore from backup…</button><input type="file" id="restoreFile" accept="application/json,.json" hidden></div>
+    <div class="mute" id="storageInfo"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button id="setClose" class="primary">Done</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgImg">
+  <div id="imgBox"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button id="imgClose">Close</button></div>
+</dialog>
+
+<script>
+const DEFAULT_CATS=['Food','Transport','Housing','Utilities','Health','Entertainment','Shopping','Travel','Other'];
+const DEFAULT_METHODS=['Cash','Credit card','Debit card','Bank transfer','Mobile pay'];
+const COLORS=['#2f6fed','#e8833a','#2e9e6b','#c04bd1','#d64545','#e0b400','#17a2b8','#7a5af8','#8b95a7','#e0568e','#5b8c2a','#a0522d'];
+const CURRENCIES=['USD','EUR','GBP','HKD','JPY','CAD','AUD','CNY','SGD','CHF','INR'];
+const RECEIPT_WARN_BYTES=200*1024*1024;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+
+/* ---------- storage ---------- */
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}};
+let expenses=load('et.expenses',[]).map(e=>({vendor:'',...e}));
+let budgets=load('et.budgets',{});
+let settings=load('et.settings',null);
+if(!settings){ // first run, or migrating from the prototype's layout
+  const names=a=>[...new Set(a)];
+  settings={currency:load('et.currency',null),
+    categories:names([...DEFAULT_CATS,...expenses.map(e=>e.category)]).map(name=>({name,archived:false})),
+    methods:names([...DEFAULT_METHODS,...expenses.map(e=>e.method)]).map(name=>({name,archived:false}))};
+}
+const save=()=>{localStorage.setItem('et.expenses',JSON.stringify(expenses));localStorage.setItem('et.budgets',JSON.stringify(budgets));localStorage.setItem('et.settings',JSON.stringify(settings))};
+
+const idb=new Promise((res,rej)=>{const r=indexedDB.open('expense-tracker',1);r.onupgradeneeded=()=>r.result.createObjectStore('receipts');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const tx=async(mode,fn)=>{const db=await idb;return new Promise((res,rej)=>{const t=db.transaction('receipts',mode);const rq=fn(t.objectStore('receipts'));t.oncomplete=()=>res(rq&&rq.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})};
+const putReceipt=(id,data)=>tx('readwrite',s=>s.put(data,id));
+const getReceipt=id=>tx('readwrite',s=>s.get(id));
+const delReceipt=id=>tx('readwrite',s=>s.delete(id));
+const allReceipts=async()=>{const db=await idb;return new Promise((res,rej)=>{const out={};const t=db.transaction('receipts');t.objectStore('receipts').openCursor().onsuccess=e=>{const c=e.target.result;if(c){out[c.key]=c.value;c.continue()}};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error)})};
+const replaceReceipts=async map=>{const db=await idb;return new Promise((res,rej)=>{const t=db.transaction('receipts','readwrite');const s=t.objectStore('receipts');s.clear();for(const[k,v]of Object.entries(map))s.put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})};
+
+function downscale(file,max=1400){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.82))};
+    img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Not a readable image'))};
+    img.src=url;
+  });
+}
+async function receiptBytes(){const r=await allReceipts();return Object.values(r).reduce((t,v)=>t+(typeof v==='string'?v.length*0.75:0),0)}
+async function checkStorage(){
+  const b=await receiptBytes(),mb=b/1048576;
+  $('#storageInfo').textContent=`Receipts use about ${mb.toFixed(1)} MB.`;
+  const w=$('#storageWarn');
+  w.hidden=b<RECEIPT_WARN_BYTES;
+  w.textContent=`Stored receipts use about ${Math.round(mb)} MB. Browsers can delete site data when storage runs low, so download a backup in Settings.`;
+}
+
+/* ---------- helpers ---------- */
+const today=()=>new Date().toLocaleDateString('en-CA');
+const money=n=>new Intl.NumberFormat(undefined,{style:'currency',currency:settings.currency||'USD'}).format(n);
+const monthOf=d=>d.slice(0,7);
+const shiftMonth=(ym,k)=>{const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+k,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const monthLabel=ym=>{const [y,m]=ym.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString(undefined,{month:'short',year:'numeric'})};
+const sum=a=>a.reduce((t,e)=>t+e.amount,0);
+const byCategory=list=>{const m={};list.forEach(e=>m[e.category]=(m[e.category]||0)+e.amount);return m};
+const catColor=c=>{const i=settings.categories.findIndex(x=>x.name===c);return i<0?COLORS[8]:COLORS[i%COLORS.length]};
+const active=a=>a.filter(x=>!x.archived).map(x=>x.name);
+const opts=(arr,sel)=>arr.map(v=>`<option${v===sel?' selected':''}>${esc(v)}</option>`).join('');
+const isActiveCat=c=>settings.categories.some(x=>x.name===c&&!x.archived);
+
+/* ---------- dashboard ---------- */
+let month=today().slice(0,7);
+function renderDashboard(){
+  $('#month').value=month;
+  const list=expenses.filter(e=>monthOf(e.date)===month);
+  const total=sum(list),cats=byCategory(list);
+  const budgetTotal=settings.categories.filter(c=>!c.archived).reduce((t,c)=>t+(budgets[c.name]||0),0);
+  const [y,m]=month.split('-').map(Number);
+  const days=month===today().slice(0,7)?new Date().getDate():new Date(y,m,0).getDate();
+  $('#stats').innerHTML=[
+    ['Total this month',money(total),`${list.length} expense${list.length===1?'':'s'}`],
+    ['Daily average',money(total/days),`over ${days} day${days===1?'':'s'}`],
+    ['Total budget',budgetTotal?money(budgetTotal):'—',budgetTotal?(total>budgetTotal?`<span class="over">${money(total-budgetTotal)} over</span>`:`${money(budgetTotal-total)} left`):'No budgets set'],
+  ].map(([l,v,s])=>`<div class="card stat"><div class="mute">${l}</div><div class="v">${v}</div><div class="mute">${s}</div></div>`).join('');
+
+  const entries=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
+  if(!entries.length){$('#chart').innerHTML='<div class="empty" style="width:100%">No expenses this month</div>'}
+  else{
+    const R=60,C=2*Math.PI*R;let off=0;
+    const arcs=entries.map(([c,v])=>{const len=v/total*C;const s=`<circle r="${R}" cx="80" cy="80" fill="none" stroke="${catColor(c)}" stroke-width="28" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)"><title>${esc(c)}: ${money(v)}</title></circle>`;off+=len;return s}).join('');
+    $('#chart').innerHTML=`<svg width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="Spending by category">${arcs}<text x="80" y="84" text-anchor="middle" fill="currentColor" font-size="13">${money(total)}</text></svg>
+      <div class="legend">${entries.map(([c,v])=>`<div><span><span class="dot" style="background:${catColor(c)}"></span>${esc(c)}</span><span>${money(v)} · ${Math.round(v/total*100)}%</span></div>`).join('')}</div>`;
+  }
+
+  // active categories with a budget or spending, then archived categories that had spending this month
+  const rows=settings.categories.filter(c=>c.archived?cats[c.name]:(budgets[c.name]||cats[c.name])).map(c=>c.name);
+  for(const c of Object.keys(cats))if(!rows.includes(c))rows.push(c);
+  $('#budgets').innerHTML=rows.length?rows.map(c=>{
+    const spent=cats[c]||0,b=isActiveCat(c)?budgets[c]:0;
+    if(!b)return `<div class="budgetrow"><div class="top"><span>${esc(c)}</span><span>${money(spent)} <span class="mute">· no budget</span></span></div></div>`;
+    const pct=spent/b*100,over=spent>b;
+    return `<div class="budgetrow"><div class="top"><span>${esc(c)}</span><span class="${over?'over':''}">${money(spent)} / ${money(b)}${over?` · ${money(spent-b)} over`:''}</span></div><div class="bar"><i style="width:${Math.min(100,pct)}%;background:${over?'var(--bad)':pct>=80?'var(--warn)':'var(--ok)'}"></i></div></div>`;
+  }).join(''):'<div class="empty">Set budgets to compare against spending</div>';
+
+  const ms=[...Array(6)].map((_,i)=>shiftMonth(month,i-5));
+  const tot=ms.map(k=>sum(expenses.filter(e=>monthOf(e.date)===k)));
+  const max=Math.max(...tot,1);
+  $('#trend').innerHTML=`<svg viewBox="0 0 600 160" style="width:100%;max-height:200px" role="img" aria-label="Monthly totals">${tot.map((v,i)=>{const h=v/max*100,x=20+i*95;return `<rect x="${x}" y="${120-h}" width="60" height="${h}" rx="4" fill="${ms[i]===month?'var(--accent)':'var(--line)'}"><title>${monthLabel(ms[i])}: ${money(v)}</title></rect><text x="${x+30}" y="${114-h}" text-anchor="middle" font-size="11" fill="currentColor">${v?money(v):''}</text><text x="${x+30}" y="145" text-anchor="middle" font-size="12" fill="var(--mute)">${monthLabel(ms[i])}</text>`}).join('')}</svg>`;
+}
+
+/* ---------- list + filters ---------- */
+function filtered(){
+  const f=$('#fFrom').value,t=$('#fTo').value,c=$('#fCat').value;
+  return expenses.filter(e=>(!f||e.date>=f)&&(!t||e.date<=t)&&(!c||e.category===c)).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
+}
+function renderFilterCats(){
+  const cur=$('#fCat').value;
+  $('#fCat').innerHTML='<option value="">All categories</option>'+settings.categories.map(c=>`<option${c.name===cur?' selected':''}>${esc(c.name)}${c.archived?' (archived)':''}</option>`).join('');
+  // option text may carry a suffix; keep value = name
+  [...$('#fCat').options].forEach((o,i)=>{if(i>0)o.value=settings.categories[i-1].name});
+  $('#fCat').value=cur;
+}
+function renderList(){
+  const list=filtered();
+  $('#fSummary').textContent=`${list.length} expense${list.length===1?'':'s'} · ${money(sum(list))}`;
+  $('#rows').innerHTML=list.length?list.map(e=>`<tr>
+    <td data-label="Date">${esc(e.date)}</td>
+    <td data-label="Category"><span><span class="dot" style="background:${catColor(e.category)}"></span>${esc(e.category)}</span></td>
+    <td data-label="Vendor"${e.vendor?'':' data-blank'}>${esc(e.vendor||'')}</td>
+    <td data-label="Payment">${esc(e.method)}</td><td data-label="Note"${e.note?'':' data-blank'}>${esc(e.note||'')}</td>
+    <td class="num" data-label="Amount">${money(e.amount)}</td>
+    <td data-label="Receipt"${e.hasReceipt?'':' data-blank'}>${e.hasReceipt?`<button class="link" data-view="${e.id}">View</button>`:''}</td>
+    <td style="white-space:nowrap;justify-content:flex-end"><button class="link" data-edit="${e.id}">Edit</button><button class="link danger" data-del="${e.id}">Delete</button></td></tr>`).join('')
+    :'<tr><td colspan="8" class="empty">No expenses match</td></tr>';
+}
+const render=()=>{renderFilterCats();renderDashboard();renderList()};
+
+/* ---------- expense dialog ---------- */
+let editing=null,removeReceipt=false;
+function openExpense(id){
+  removeReceipt=false;
+  editing=id?expenses.find(e=>e.id===id):null;
+  const e=editing||{amount:'',date:today(),category:active(settings.categories)[0],method:active(settings.methods)[0],note:'',vendor:''};
+  $('#expTitle').textContent=editing?'Edit expense':'Add expense';
+  $('#eAmount').value=e.amount;$('#eDate').value=e.date;$('#eNote').value=e.note||'';$('#eVendor').value=e.vendor||'';
+  const withCur=(arr,cur)=>{const a=active(arr);return cur&&!a.includes(cur)?[...a,cur]:a};
+  $('#eCat').innerHTML=opts(withCur(settings.categories,e.category),e.category);
+  $('#eMethod').innerHTML=opts(withCur(settings.methods,e.method),e.method);
+  $('#eFile').value='';
+  $('#eReceiptCur').innerHTML=editing&&editing.hasReceipt?'Has a receipt. Choose a file to replace it, or <button type="button" class="link" id="rmReceipt">remove it</button>.':'';
+  $('#dlgExp').showModal();
+}
+$('#dlgExp').addEventListener('click',ev=>{if(ev.target.id==='rmReceipt'){removeReceipt=true;$('#eReceiptCur').textContent='Receipt will be removed on save.'}});
+$('#btnAdd').onclick=()=>openExpense();
+$('#eCancel').onclick=()=>$('#dlgExp').close();
+$('#frmExp').onsubmit=async ev=>{
+  ev.preventDefault();
+  const amount=Math.round(parseFloat($('#eAmount').value)*100)/100;
+  if(!(amount>0))return;
+  const data={amount,date:$('#eDate').value,category:$('#eCat').value,method:$('#eMethod').value,note:$('#eNote').value.trim(),vendor:$('#eVendor').value.trim()};
+  const dup=expenses.find(e=>e!==editing&&e.date===data.date&&e.amount===data.amount&&(e.vendor||'').toLowerCase()===data.vendor.toLowerCase());
+  if(dup&&!confirm(`This looks like a duplicate: ${dup.date}, ${money(dup.amount)}${dup.vendor?', '+dup.vendor:''} (${dup.category}).\n\nSave it anyway?`))return;
+  const rec=editing||{id:uid(),hasReceipt:false};
+  const file=$('#eFile').files[0];
+  try{
+    if(file){await putReceipt(rec.id,await downscale(file));rec.hasReceipt=true}
+    else if(removeReceipt&&rec.hasReceipt){await delReceipt(rec.id);rec.hasReceipt=false}
+  }catch(err){alert('Could not save receipt: '+err.message);return}
+  Object.assign(rec,data);
+  if(!editing)expenses.push(rec);
+  save();$('#dlgExp').close();
+  month=monthOf(rec.date);
+  render();checkStorage();
+};
+
+$('#rows').onclick=async ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.edit)openExpense(b.dataset.edit);
+  else if(b.dataset.del){
+    if(!confirm('Delete this expense? This cannot be undone.'))return;
+    const e=expenses.find(x=>x.id===b.dataset.del);
+    if(e.hasReceipt)await delReceipt(e.id);
+    expenses=expenses.filter(x=>x!==e);save();render();checkStorage();
+  }else if(b.dataset.view){
+    const data=await getReceipt(b.dataset.view);
+    $('#imgBox').innerHTML=typeof data==='string'&&data.startsWith('data:image/')?`<img alt="Receipt" src="${data}">`:'Receipt not found.';
+    $('#dlgImg').showModal();
+  }
+};
+$('#imgClose').onclick=()=>$('#dlgImg').close();
+
+/* ---------- budgets ---------- */
+$('#btnBudgets').onclick=()=>{
+  $('#budFields').innerHTML=settings.categories.filter(c=>!c.archived).map(c=>`<label><span><span class="dot" style="background:${catColor(c.name)}"></span>${esc(c.name)}</span><input type="number" min="0" step="0.01" inputmode="decimal" data-cat="${esc(c.name)}" value="${budgets[c.name]||''}"></label>`).join('');
+  $('#dlgBud').showModal();
+};
+$('#bCancel').onclick=()=>$('#dlgBud').close();
+$('#frmBud').onsubmit=ev=>{
+  ev.preventDefault();
+  const next={};
+  for(const[k,v]of Object.entries(budgets))if(!isActiveCat(k))next[k]=v; // keep budgets of archived categories dormant
+  document.querySelectorAll('#budFields input').forEach(i=>{const v=parseFloat(i.value);if(v>0)next[i.dataset.cat]=v});
+  budgets=next;save();$('#dlgBud').close();render();
+};
+
+/* ---------- settings: categories, methods, currency, backup ---------- */
+function renderSettings(){
+  const list=(arr,kind)=>arr.map((x,i)=>`<div class="item${x.archived?' arch':''}">${kind==='cat'?`<span class="dot" style="background:${catColor(x.name)}"></span>`:''}<span class="name">${esc(x.name)}</span><button class="link" data-kind="${kind}" data-act="rename" data-i="${i}">Rename</button><button class="link" data-kind="${kind}" data-act="archive" data-i="${i}">${x.archived?'Restore':'Archive'}</button></div>`).join('');
+  $('#setCats').innerHTML=list(settings.categories,'cat');
+  $('#setMethods').innerHTML=list(settings.methods,'method');
+  $('#setCurrency').innerHTML=opts(CURRENCIES.includes(settings.currency)?CURRENCIES:[settings.currency,...CURRENCIES],settings.currency);
+}
+function nameTaken(arr,name,except){return arr.some((x,i)=>i!==except&&x.name.toLowerCase()===name.toLowerCase())}
+$('#btnSettings').onclick=()=>{renderSettings();checkStorage();$('#dlgSet').showModal()};
+$('#setClose').onclick=()=>$('#dlgSet').close();
+$('#dlgSet').addEventListener('close',render);
+$('#dlgSet').addEventListener('click',ev=>{
+  const b=ev.target.closest('button[data-act]');if(!b)return;
+  const kind=b.dataset.kind,arr=kind==='cat'?settings.categories:settings.methods,i=+b.dataset.i,item=arr[i];
+  if(b.dataset.act==='archive'){
+    item.archived=!item.archived;
+    if(item.archived&&arr.every(x=>x.archived)){item.archived=false;alert('Keep at least one active item.');return}
+  }else{
+    const name=(prompt('Rename to:',item.name)||'').trim();
+    if(!name||name===item.name)return;
+    if(nameTaken(arr,name,i)){alert('That name already exists.');return}
+    if(kind==='cat'){expenses.forEach(e=>{if(e.category===item.name)e.category=name});if(item.name in budgets){budgets[name]=budgets[item.name];delete budgets[item.name]}}
+    else expenses.forEach(e=>{if(e.method===item.name)e.method=name});
+    item.name=name;
+  }
+  save();renderSettings();
+});
+function addItem(kind,input){
+  const name=input.value.trim();if(!name)return;
+  const arr=kind==='cat'?settings.categories:settings.methods;
+  if(nameTaken(arr,name,-1)){alert('That name already exists.');return}
+  arr.push({name,archived:false});input.value='';save();renderSettings();
+}
+$('#addCat').onsubmit=e=>{e.preventDefault();addItem('cat',$('#newCat'))};
+$('#addMethod').onsubmit=e=>{e.preventDefault();addItem('method',$('#newMethod'))};
+$('#setCurrency').onchange=e=>{
+  if(!confirm(`Switch currency to ${e.target.value}?\n\nExisting amounts are NOT converted; they will simply be shown in ${e.target.value}.`)){e.target.value=settings.currency;return}
+  settings.currency=e.target.value;save();renderSettings();
+};
+
+$('#btnBackup').onclick=async()=>{
+  const data={app:'expense-tracker',version:1,exportedAt:new Date().toISOString(),settings,budgets,expenses,receipts:await allReceipts()};
+  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`expense-tracker-backup-${today()}.json`;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('#btnRestore').onclick=()=>$('#restoreFile').click();
+const isStr=v=>typeof v==='string';
+function validateBackup(d){
+  if(!d||d.app!=='expense-tracker'||d.version!==1)throw new Error('This is not an Expense Tracker backup.');
+  const s=d.settings;
+  const okList=a=>Array.isArray(a)&&a.length&&a.every(x=>x&&isStr(x.name)&&x.name.trim());
+  if(!s||!isStr(s.currency)||!okList(s.categories)||!okList(s.methods))throw new Error('Backup settings are damaged.');
+  if(!Array.isArray(d.expenses))throw new Error('Backup has no expenses list.');
+  const ids=new Set();
+  const ex=d.expenses.map(e=>{
+    if(!e||!isStr(e.id)||ids.has(e.id)||typeof e.amount!=='number'||!(e.amount>0)||!/^\d{4}-\d{2}-\d{2}$/.test(e.date)||!isStr(e.category)||!isStr(e.method))throw new Error('Backup contains an invalid expense.');
+    ids.add(e.id);
+    return {id:e.id,amount:e.amount,date:e.date,category:e.category,method:e.method,note:isStr(e.note)?e.note:'',vendor:isStr(e.vendor)?e.vendor:'',hasReceipt:!!e.hasReceipt};
+  });
+  const rc={};
+  for(const[k,v]of Object.entries(d.receipts||{}))if(ids.has(k)&&isStr(v)&&v.startsWith('data:image/'))rc[k]=v;
+  ex.forEach(e=>{if(!rc[e.id])e.hasReceipt=false});
+  const bud={};
+  for(const[k,v]of Object.entries(d.budgets||{}))if(typeof v==='number'&&v>0)bud[k]=v;
+  return {settings:{currency:s.currency,categories:s.categories.map(x=>({name:x.name.trim(),archived:!!x.archived})),methods:s.methods.map(x=>({name:x.name.trim(),archived:!!x.archived}))},budgets:bud,expenses:ex,receipts:rc};
+}
+$('#restoreFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const d=validateBackup(JSON.parse(await f.text()));
+    if(!confirm(`Restore this backup?\n\nThis REPLACES everything now in the app (${expenses.length} expense${expenses.length===1?'':'s'}) with ${d.expenses.length} expense${d.expenses.length===1?'':'s'} from the file. This cannot be undone.`))return;
+    await replaceReceipts(d.receipts);
+    expenses=d.expenses;budgets=d.budgets;settings=d.settings;save();
+    $('#fFrom').value=$('#fTo').value='';
+    render();renderSettings();checkStorage();
+    alert('Backup restored.');
+  }catch(err){alert('Could not restore: '+err.message)}
+};
+
+/* ---------- CSV export ---------- */
+function csvCell(v){
+  let s=String(v??'');
+  if(/^[=+\-@\t\r]/.test(s))s="'"+s; // neutralise spreadsheet formula injection
+  return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+}
+$('#btnCsv').onclick=()=>{
+  const list=filtered().sort((a,b)=>a.date.localeCompare(b.date));
+  if(!list.length){alert('No expenses to export for the current filters.');return}
+  const lines=[['Date','Category','Vendor','Payment Method','Amount','Currency','Note','Has Receipt'],
+    ...list.map(e=>[e.date,e.category,e.vendor||'',e.method,e.amount.toFixed(2),settings.currency,e.note||'',e.hasReceipt?'Yes':'No'])]
+    .map(r=>r.map((v,i)=>i===4?v:csvCell(v)).join(','));
+  const blob=new Blob(['﻿'+lines.join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`expenses_${$('#fFrom').value||'start'}_to_${$('#fTo').value||'end'}.csv`;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+
+/* ---------- wiring ---------- */
+['#fFrom','#fTo','#fCat'].forEach(s=>$(s).addEventListener('input',renderList));
+$('#fClear').onclick=()=>{$('#fFrom').value=$('#fTo').value=$('#fCat').value='';renderList()};
+$('#btnMonthFilter').onclick=()=>{
+  const [y,m]=month.split('-').map(Number);
+  $('#fFrom').value=month+'-01';
+  $('#fTo').value=month+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0');
+  $('#fCat').value='';renderList();
+  $('#listCard').scrollIntoView({behavior:'smooth'});
+};
+$('#month').onchange=e=>{if(e.target.value){month=e.target.value;renderDashboard()}};
+$('#prevM').onclick=()=>{month=shiftMonth(month,-1);renderDashboard()};
+$('#nextM').onclick=()=>{month=shiftMonth(month,1);renderDashboard()};
+
+$('#sCurrency').innerHTML=opts(CURRENCIES,'USD');
+$('#dlgSetup').addEventListener('cancel',e=>e.preventDefault());
+$('#frmSetup').onsubmit=e=>{e.preventDefault();settings.currency=$('#sCurrency').value;save();$('#dlgSetup').close();render()};
+
+render();checkStorage();
+if(!settings.currency)$('#dlgSetup').showModal();
+</script>
+</body>
+</html>
